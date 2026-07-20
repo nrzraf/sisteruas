@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapReduce Algorithmic Deep-Dive Quiz</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at top right, #1e1b4b, #09090b 60%);
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col font-sans selection:bg-blue-500/30 selection:text-blue-200">
+
+    <!-- TOP NAVBAR / HEADER (TRANSPARENT GLASS) -->
+    <header class="bg-black/30 backdrop-blur-md border-b border-white/5 p-6 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-xl md:text-2xl font-bold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                    ⚙️ MapReduce Algorithmic Deep-Dive
+                </h1>
+                <p class="text-slate-400 text-xs md:text-sm mt-0.5">Uji pemahaman logika internal, manipulasi string, dan state management arsitektur Big Data Hadoop[cite: 1]</p>
+            </div>
+            <!-- TOMBOL UTAMA UNTUK JALUR CEPAT RANGKUMAN -->
+            <button id="btn-skip" onclick="switchMode('summary')" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-sm font-semibold py-2.5 px-5 rounded-xl shadow-lg shadow-orange-950/20 transition-all transform hover:-translate-y-0.5">
+                ✨ Skip Kuis & Lihat Rangkuman
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="max-w-7xl w-full mx-auto flex-1 p-4 md:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <!-- SIDEBAR KONTROL & STATISTIK (HITAM TRANSPARAN) -->
+        <aside class="bg-black/40 backdrop-blur-md p-6 rounded-2xl border border-white/10 h-fit space-y-6">
+            <div>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Navigasi Mode</h2>
+                <div class="mt-3 flex flex-col gap-2">
+                    <button id="nav-quiz-btn" onclick="switchMode('quiz')" class="w-full text-left text-sm font-medium py-2.5 px-4 rounded-xl transition bg-blue-600/20 text-blue-400 border border-blue-500/20">
+                        ✍️ Kuis Interaktif (Algoritma)
+                    </button>
+                    <button id="nav-sum-btn" onclick="switchMode('summary')" class="w-full text-left text-sm font-medium py-2.5 px-4 rounded-xl transition hover:bg-white/5 text-slate-400">
+                        📜 Rangkuman Kode & Logika
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-white/5">
+
+            <!-- TRACKING SKOR -->
+            <div class="bg-black/20 p-4 rounded-xl border border-white/5 text-center">
+                <span class="text-xs font-semibold uppercase text-slate-500">Skor Akurasi</span>
+                <div class="text-3xl font-mono font-bold text-indigo-400 mt-1" id="score-display">0 / 50</div>
+                <p class="text-[11px] text-slate-400 mt-1">Jawaban Benar</p>
+            </div>
+
+            <button onclick="resetQuiz()" class="w-full bg-white/5 hover:bg-white/10 text-slate-300 font-medium py-2 rounded-xl transition text-xs border border-white/5">
+                🔄 Reset Progress Kuis
+            </button>
+        </aside>
+
+        <!-- MAIN CONTENT DISPLAY AREA -->
+        <main class="lg:col-span-3 space-y-6">
+            
+            <!-- TAMPILAN 1: MODE KUIS -->
+            <div id="quiz-view" class="space-y-6">
+                <!-- Progress Tracker -->
+                <div class="bg-black/40 backdrop-blur-md p-4 rounded-xl border border-white/10">
+                    <div class="flex justify-between text-xs font-mono text-slate-400 mb-2">
+                        <span id="progress-text">Analisis: Soal 0/50</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="w-full bg-white/5 h-2 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Card Pertanyaan Algoritma -->
+                <div class="bg-black/40 backdrop-blur-md p-6 md:p-8 rounded-2xl border border-white/10 border-l-4 border-l-blue-500">
+                    <span id="question-category" class="bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 text-xs font-semibold px-2.5 py-0.5 rounded-md uppercase tracking-wider">Kategori</span>
+                    <h3 id="question-number" class="font-mono text-xs font-bold text-slate-400 mt-4 tracking-wide">SOAL OPTIMASI #</h3>
+                    <p id="question-text" class="text-slate-200 text-base md:text-lg mt-1.5 font-medium leading-relaxed">Loading algoritma...</p>
+                </div>
+
+                <!-- Pilihan Jawaban -->
+                <div id="choices-container" class="grid grid-cols-1 gap-3">
+                    <!-- Dinonaktifkan & di-render via JS -->
+                </div>
+
+                <!-- Feedback Real-time & Bedah Kode -->
+                <div id="feedback-card" class="hidden p-5 rounded-2xl border transition duration-300 space-y-2">
+                    <h4 id="feedback-title" class="font-bold text-sm uppercase tracking-wider">Feedback Evaluasi</h4>
+                    <p id="explanation-text" class="text-xs md:text-sm font-mono leading-relaxed bg-black/30 p-3 rounded-xl border border-white/5 text-slate-300"></p>
+                </div>
+
+                <!-- Tombol Kontrol Aksi -->
+                <div class="flex justify-end items-center pt-2">
+                    <button id="btn-submit" onclick="submitAnswer()" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold py-3 px-8 rounded-xl shadow-lg shadow-blue-950/40 transition">
+                        Evaluasi Logika
+                    </button>
+                    <button id="btn-next" onclick="nextQuestion()" class="hidden bg-slate-100 hover:bg-white text-slate-950 text-sm font-semibold py-3 px-8 rounded-xl shadow transition">
+                        Lanjut ke Algoritma Berikutnya 👉
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAMPILAN 2: MODE SUMMARY / RANGKUMAN -->
+            <div id="summary-view" class="hidden space-y-6">
+                <div class="bg-black/40 backdrop-blur-md p-6 rounded-2xl border border-white/10">
+                    <h2 class="text-lg font-bold text-slate-100">📜 Log Rangkuman Paradigma Algoritma MapReduce</h2>
+                    <p class="text-xs text-slate-400 mt-1">Studi kasus internal penanganan agregasi streaming, pemecahan token string, dan invariant state pattern[cite: 1].</p>
+                </div>
+                <div id="summary-list" class="space-y-4">
+                    <!-- Auto-inject via JS -->
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- DATASET 50 SOAL KHUSUS DEEP-DIVE ALGORITMA -->
+    <!-- ========================================== -->
+    <script>
+        const soalDataset = [
+            // Kategori: Logika Mapper (1-10)[cite: 1]
+            { id: 1, kategori: "Logika Mapper", pertanyaan: "Pada berkas mapper1.py, apa fungsi dari pemanggilan algoritma string '.strip()' sebelum dilakukan pemisahan menggunakan '.split(';')'?", pilihan: ["Mengonversi seluruh string alfabet menjadi lowercase", "Menghapus karakter whitespace esensial termasuk newline (\\n) di akhir baris data streaming input", "Memotong indeks kolom yang nilainya kosong", "Mengubah delimiter default menjadi titik koma"], jawaban: "Menghapus karakter whitespace esensial termasuk newline (\\n) di akhir baris data streaming input", penjelasan: "Metode '.strip()' bertugas membersihkan trailing whitespaces dan karakter kontrol ganti baris (\\n atau \\r) dari data pipa sys.stdin sebelum tokenisasi baris dilakukan[cite: 1]." },
+            { id: 2, kategori: "Logika Mapper", pertanyaan: "Mengapa seluruh blok ekstraksi kolom di dalam fungsi perulangan Mapper dibungkus dalam konstruksi try...except Exception?", pilihan: ["Agar performa eksekusi CPU meningkat dua kali lipat", "Mencegah kegagalan crash total dari seluruh kluster Hadoop akibat adanya satu baris data korup/malformed", "Mengubah tipe data string kosong menjadi angka nol secara otomatis", "Memaksa reducer untuk mencetak output lebih cepat"], jawaban: "Mencegah kegagalan crash total dari seluruh kluster Hadoop akibat adanya satu baris data korup/malformed", penjelasan: "Dalam skema Big Data, integritas kluster dijaga dengan menangkap semua kegagalan baris individual menggunakan try-except, sehingga baris rusak cukup dilewati (`continue`) tanpa menghentikan pekerjaan komputasi[cite: 1]." },
+            { id: 3, kategori: "Logika Mapper", pertanyaan: "Periksa kode mapper1.py. Apa implikasi algoritmik dari baris perintah 'if len(cols) < 7: continue'?", pilihan: ["Memotong baris jika nama mahasiswa terlalu panjang", "Mengabaikan baris input yang tidak memenuhi skema struktur minimum 7 kolom untuk menghindari IndexError", "Menghapus data mahasiswa yang tidak memiliki nilai ujian", "Membatasi jumlah input data maksimal 7 baris saja"], jawaban: "Mengabaikan baris input yang tidak memenuhi skema struktur minimum 7 kolom untuk menghindari IndexError", penjelasan: "Algoritma ini mendeteksi baris parsial yang rusak dengan mengukur panjang elemen larik array hasil split. Jika kurang dari 7 elemen, baris tersebut langsung dibuang via instruksi `continue`[cite: 1]." },
+            { id: 4, kategori: "Logika Mapper", pertanyaan: "Di dalam mapper1.py, data NIM dan Nama Mahasiswa digabungkan menggunakan pembatas pipa ('|') sebagai satu kesatuan KEY. Apa tujuan arsitektural dari teknik gabungan key tersebut?", pilihan: ["Memperkecil ukuran file output teks", "Mempertahankan relasi satu-ke-satu antara NIM dan Nama selama fase Shuffle-and-Sort tanpa memicu pemisahan key sekunder", "Mempercepat proses parsing float nilai angka", "Menghindari penggunaan memori RAM kluster"], jawaban: "Mempertahankan relasi satu-ke-satu antara NIM dan Nama selama fase Shuffle-and-Sort tanpa memicu pemisahan key sekunder", penjelasan: "Hadoop mempartisi dan mengurutkan intermediate data berdasarkan string KEY sebelum karakter tab (\\t). Dengan menggabungkan NIM dan Nama lewat pembatas '|', kedua entitas ini dipastikan mendarat di reducer yang sama sebagai satu grup terpadu[cite: 1]." },
+            { id: 5, kategori: "Logika Mapper", pertanyaan: "Mengapa mapper2.py mengekstrak kolom 'cols[3]' dan 'cols[5]' secara spesifik untuk kasus rata-rata nilai mata kuliah?", pilihan: ["cols[3] merepresentasikan NIM, cols[5] merepresentasikan IPK", "cols[3] merepresentasikan nama Mata Kuliah, cols[5] merepresentasikan Nilai Angka", "cols[3] merepresentasikan SKS, cols[5] merepresentasikan Alamat", "cols[3] merepresentasikan Nama Mahasiswa, cols[5] merepresentasikan Kota"], jawaban: "cols[3] merepresentasikan nama Mata Kuliah, cols[5] merepresentasikan Nilai Angka", penjelasan: "Sesuai struktur dataset akademik pada notebook, indeks 3 menunjuk pada string nama mata kuliah yang diuji, sedangkan indeks 5 berisi skor capaian angka mahasiswa tersebut[cite: 1]." },
+            { id: 6, kategori: "Logika Mapper", pertanyaan: "Pada mapper3.py, format string output yang dicetak adalah 'f\"{matkul}\\t{nilai}|{nama}\"'. Berperan sebagai apakah struktur '{nilai}|{nama}' di sini?", pilihan: ["Bertindak sebagai representasi gabungan intermediate VALUE", "Bertindak sebagai gabungan composite KEY", "Bertindak sebagai metadata konfigurasi Hadoop", "Bertindak sebagai penanda urutan record reducer"], jawaban: "Bertindak sebagai representasi gabungan intermediate VALUE", penjelasan: "String sebelum karakter `\\t` adalah KEY (`matkul`), sedangkan string setelah `\\t` adalah VALUE. Penggabungan `{nilai}|{nama}` memungkinkan reducer menyaring nilai tertinggi sekaligus mengidentifikasi nama pemiliknya[cite: 1]." },
+            { id: 7, kategori: "Logika Mapper", pertanyaan: "Apa yang membedakan rancangan output algoritma mapper4.py dengan mapper2.py?", pilihan: ["mapper4.py menggunakan visualisasi grafik", "Keduanya memiliki struktur logika algoritmik yang sama persis karena memetakan relasi key-value yang serupa (Mata Kuliah dan Nilai)", "mapper4.py membuang data counter '1'", "mapper2.py tidak menggunakan loop sys.stdin"], jawaban: "Keduanya memiliki struktur logika algoritmik yang sama persis karena memetakan relasi key-value yang serupa (Mata Kuliah dan Nilai)", penjelasan: "Kedua mapper memetakan struktur data yang sama karena Kasus 2 (rata-rata per matkul) dan Kasus 4 (matkul dengan rata-rata tertinggi) berakar pada ekstraksi antara intermediate key 'Mata Kuliah' dan value 'Nilai'[cite: 1]." },
+            { id: 8, kategori: "Logika Mapper", pertanyaan: "Perhatikan kode mapper5.py. Bagaimana cara algoritma menangkap nama kota yang berada di posisi paling akhir dari string alamat lengkap?", pilihan: ["Menggunakan fungsi split karakter koma dan mengambil elemen dengan indeks negatif [-1]", "Menggunakan regular expression fungsi match", "Memotong string manual sepanjang 10 karakter pertama", "Membaca baris dari kanan ke kiri menggunakan fungsi reversed()"], jawaban: "Menggunakan fungsi split karakter koma dan mengambil elemen dengan indeks negatif [-1]", penjelasan: "Sintaks `alamat.split(';')[-1]` memecah string alamat utuh berdasarkan koma, dan indeks `[-1]` secara algoritmik merujuk pada elemen elemen terakhir dari hasil pecahan tersebut, yang merupakan nama kota domisili[cite: 1]." },
+            { id: 9, kategori: "Logika Mapper", pertanyaan: "Pada kasus 5 (Kota Terpadat), mengapa mapper5.py mencetak intermediate output dalam format 'f\"{nim}\\t{city}\"' dan bukan nama kota sebagai KEY utama?", pilihan: ["Agar urutan abjad nama mahasiswa rapi", "Menjamin keunikan relasi per-kepala mahasiswa di tingkat reducer untuk menghindari kesalahan penghitungan ganda (double-counting) akibat mahasiswa yang mengambil banyak kelas", "Karena NIM membutuhkan tipe data integer", "Untuk mempercepat proses kompresi data Hadoop"], jawaban: "Menjamin keunikan relasi per-kepala mahasiswa di tingkat reducer untuk menghindari kesalahan penghitungan ganda (double-counting) akibat mahasiswa yang mengambil banyak kelas", penjelasan: "Satu mahasiswa memicu banyak record ujian. Dengan menjadikan `nim` sebagai KEY intermediate, combiner dan reducer dapat melakukan deduping (eliminasi duplikasi) sehingga perhitungan agregasi kota berbasis pada jumlah kepala individu mahasiswa unik[cite: 1]." },
+            { id: 10, kategori: "Logika Mapper", pertanyaan: "Di dalam mapper6.py, sebelum mencetak data, program menghitung variabel 'weighted_score'. Bagaimanakah formula pembentukan nilai tersebut?", pilihan: ["Nilai Angka / SKS", "Grade Point skala 4.0 hasil konversi Nilai Angka dikalikan dengan bobot SKS", "Nilai Angka Ujian ditambah SKS", "Grade Point dikurangi total SKS"], jawaban: "Grade Point skala 4.0 hasil konversi Nilai Angka dikalikan dengan bobot SKS", penjelasan: "Algoritma menghitung bobot prestasi dengan `weighted_score = grade_point * sks`. Nilai ini dikirim ke reducer untuk ditambahkan dan dibagi dengan total SKS sebagai prasyarat kalkulasi nilai IPK skala 4.0[cite: 1]." },
+
+            // Kategori: Logika Combiner (11-20)[cite: 1]
+            { id: 11, kategori: "Logika Combiner", pertanyaan: "Mengapa pada algoritma kuis MapReduce ini perulangan data dibaca baris demi baris via konstruksi 'for line in sys.stdin'?", pilihan: ["Karena framework Hadoop Streaming menyalurkan intermediate data ke script Python sebagai standar input (Standard Input Stream)", "Agar data langsung tersimpan otomatis di SSD local", "Untuk mengaktifkan fitur multi-threading Python", "Karena sys.stdin memformat data menjadi struktur JSON"], jawaban: "Karena framework Hadoop Streaming menyalurkan intermediate data ke script Python sebagai standar input (Standard Input Stream)", penjelasan: "Hadoop Streaming menggunakan pipa I/O standar. Output teks dari mapper disalurkan menjadi input teks bagi combiner/reducer lewat perantara stream `sys.stdin`[cite: 1]." },
+            { id: 12, kategori: "Logika Combiner", pertanyaan: "Konstruksi 'key, val = line.strip().split('\\t', 1)' pada combiner menggunakan parameter angka '1' di fungsi split. Apa makna algoritmik parameter tersebut?", pilihan: ["Membatasi pemisahan string hanya pada kemunculan karakter TAB pertama, menjaga bagian value sisa tidak ikut terpecah", "Memaksa konversi string menjadi interger", "Menandakan bahwa data berasal dari Mapper nomor 1", "Menghapus kolom pertama data"], jawaban: "Membatasi pemisahan string hanya pada kemunculan karakter TAB pertama, menjaga bagian value sisa tidak ikut terpecah", penjelasan: "Argumen maks-split bernilai 1 memastikan string dipotong menjadi dua bagian tepat pada TAB pertama, memisahkan KEY utama dari elemen VALUE pendukungnya[cite: 1]." },
+            { id: 13, kategori: "Logika Combiner", pertanyaan: "Dalam script combiner1.py, jika blok evaluasi mendeteksi 'current_key == key', apa tindakan komputasi yang dilakukan oleh sistem?", pilihan: ["Mencetak langsung data ke layar output", "Mengakumulasikan nilai angka ke variabel 'sum_nilai' serta menambah hitungan counter frekuensi pada variabel 'count'", "Mengosongkan memori penyimpanan RAM", "Menghentikan loop pembacaan stdin"], jawaban: "Mengakumulasikan nilai angka ke variabel 'sum_nilai' serta menambah hitungan counter frekuensi pada variabel 'count'", penjelasan: "Ini adalah inti dari algoritma agregasi lokal (*in-memory aggregation*). Selama data berturut-turut memiliki KEY yang sama, nilai akumulator akan terus ditambah untuk memangkas volume data yang akan dikirim via jaringan kluster[cite: 1]." },
+            { id: 14, kategori: "Logika Combiner", pertanyaan: "Kapan script combiner1.py memicu pencarian instruksi 'print(f\"{current_key}\\t{sum_nilai}\\t{count}\")' di dalam loop utama?", pilihan: ["Setiap kali membaca baris data baru tanpa kecuali", "Ketika terjadi transisi pergantian KEY unik, menandakan akhir dari kelompok data lama yang sedang dihitung", "Hanya jika nilai akumulasi sum_nilai melampaui angka 100", "Ketika sistem mengalami kehabisan memori RAM"], jawaban: "Ketika terjadi transisi pergantian KEY unik, menandakan akhir dari kelompok data lama yang sedang dihitung", penjelasan: "Karena intermediate data dijamin masuk ke tahap reduksi dalam kondisi terurut (*sorted*), pergantian KEY menandakan bahwa grup KEY lama telah selesai diproses sepenuhnya dan aman untuk dikeluarkan sebagai output pipa[cite: 1]." },
+            { id: 15, kategori: "Logika Combiner", pertanyaan: "Mengapa di akhir baris script combiner1.py (di luar blok perulangan FOR) wajib ditulis kembali blok evaluasi perintah 'if current_key:' beserta perintah print-nya?", pilihan: ["Untuk menghapus sisa variabel sampah", "Untuk memastikan kelompok KEY terakhir yang dibaca di ekor stream tidak tertinggal di memori dan tetap tercetak ke output pipa", "Menguji apakah file input kosong", "Mengirim sinyal penutupan koneksi ke server master Hadoop"], jawaban: "Untuk memastikan kelompok KEY terakhir yang dibaca di ekor stream tidak tertinggal di memori dan tetap tercetak ke output pipa", penjelasan: "Loop FOR berakhir saat stream data input habis. Tanpa adanya perlindungan blok pengecekan `if current_key:` di luar loop, data grup paling akhir yang tertahan di memori tidak akan pernah tercetak ke sistem output[cite: 1]." },
+            { id: 16, kategori: "Logika Combiner", pertanyaan: "Pada combiner3.py, logika pencarian nilai tertinggi dirancang dengan kondisi 'if nilai_val > max_nilai'. Apa tindakan variabel 'max_nama' jika kondisi tersebut terpenuhi?", pilihan: ["Tetap mempertahankan string nama mahasiswa lama", "Memperbarui string nama mahasiswa lama dengan string 'nama' baru peraih skor tertinggi lokal tersebut", "Mengubah nama menjadi string kosong", "Menggabungkan kedua nama menggunakan fungsi join"], jawaban: "Memperbarui string nama mahasiswa lama dengan string 'nama' baru peraih skor tertinggi lokal tersebut", penjelasan: "Untuk melacak pemilik nilai tertinggi, variabel `max_nama` harus diperbarui secara sinkron berbarengan dengan pembaruan variabel nilai `max_nilai`[cite: 1]." },
+            { id: 17, kategori: "Logika Combiner", pertanyaan: "Apa perbedaan mendasar antara arsitektur algoritma combiner5.py dibanding script combiner lainnya?", pilihan: ["combiner5.py tidak menghitung statistik numerik angka, melainkan mengeliminasi duplikasi string (deduplikasi) unik via struktur data SET", "combiner5.py melakukan kalkulasi nilai rata-rata kuadrat", "combiner5.py menggunakan multi-processing", "combiner5.py bertugas mengurutkan abjad kota"], jawaban: "combiner5.py tidak menghitung statistik numerik angka, melainkan mengeliminasi duplikasi string (deduplikasi) unik via struktur data SET", penjelasan: "Combiner5 memanfaatkan struktur data SET untuk mematikan redundansi data (NIM + Kota yang berulang) langsung di sisi node pekerja lokal sebelum dikirim ke fase reduksi global[cite: 1]." },
+            { id: 18, kategori: "Logika Combiner", pertanyaan: "Bagaimana cara combiner5.py memastikan bahwa intermediate record yang sudah pernah dicetak tidak akan dicetak ulang?", pilihan: ["Mengecek dengan fungsi 'if line_str not in unique_pairs:' lalu memasukkannya ke dalam SET menggunakan fungsi '.add()'", "Menghapus file teks mentah", "Menggunakan perintah break", "Memanggil fungsi sistem restart OS"], jawaban: "Mengecek dengan fungsi 'if line_str not in unique_pairs:' lalu memasukkannya ke dalam SET menggunakan fungsi '.add()'", penjelasan: "Kondisi keanggotaan larik SET `if line_str not in unique_pairs:` memastikan hanya data unik yang lolos sensor untuk dicetak ke standard output pipeline[cite: 1]." },
+            { id: 19, kategori: "Logika Combiner", pertanyaan: "Pada combiner6.py, data value dipecah via 'w_score, sks_val = val.split('\\t')'. Mengapa sks_val harus dikonversi via fungsi 'int()'?", pilihan: ["Agar teks sks bisa disambung menggunakan operator tambah", "Karena data SKS adalah angka bulat linear yang akan diakumulasikan sebagai denominator pembagi nilai IPK", "Mengubah angka desimal koma menjadi bilangan bulat", "Menghindari error memori segmentasi fault"], jawaban: "Karena data SKS adalah angka bulat linear yang akan diakumulasikan sebagai denominator pembagi nilai IPK", penjelasan: "SKS adalah bilangan diskret (bulat). Agar operasi pertambahan aritmetika `sum_sks += sks_val` valid, string digital wajib diparsing menjadi tipe data integer (`int`)[cite: 1]." },
+            { id: 20, kategori: "Logika Combiner", pertanyaan: "Secara fungsional, apakah perbedaan utama antara rancangan algoritma Combiner dan Reducer dalam ekosistem MapReduce Hadoop?", pilihan: ["Combiner beroperasi sebagai reduksi parsial opsional di level node lokal (Mapper-side), sedangkan Reducer memproses hasil akhir secara global (Reduce-side)", "Combiner ditulis dalam bahasa C++, Reducer wajib Python", "Combiner tidak bisa membaca stream sys.stdin", "Reducer beroperasi sebelum fase Shuffle-and-Sort dilakukan"], jawaban: "Combiner beroperasi sebagai reduksi parsial opsional di level node lokal (Mapper-side), sedangkan Reducer memproses hasil akhir secara global (Reduce-side)", penjelasan: "Combiner adalah mini-reducer lokal yang mengompresi output Mapper secara lokal untuk meminimalkan beban transfer data antar-node selama fase shuffle jaringan[cite: 1]." },
+
+            // Kategori: Logika Reducer (21-35)[cite: 1]
+            { id: 21, kategori: "Logika Reducer", pertanyaan: "Pada baris awal reducer1.py, tiga variabel diinisialisasi: 'current_key = None', 'sum_nilai = 0.0', 'count = 0'. Disebut apakah pola inisialisasi ini dalam arsitektur algoritma streaming?", pilihan: ["Global Constant Pattern", "Loop Invariant State Initialization", "Dynamic Polymorphism Pointer", "Memory Cache Flush Trigger"], jawaban: "Loop Invariant State Initialization", penjelasan: "Inisialisasi ini menyiapkan variabel penampung status kelompok data (*stateful tracking*) sebelum algoritma mulai memproses baris-baris input tak terhingga dari pipa stdin[cite: 1]." },
+            { id: 22, kategori: "Logika Reducer", pertanyaan: "Mengapa penanganan kesalahan 'except ValueError:' di dalam blok reducer diinstruksikan untuk memanggil perintah 'continue'?", pilihan: ["Untuk menghentikan eksekusi script", "Melewati baris data intermediate yang cacat atau gagal diparsing tanpa mengganggu pemrosesan baris valid berikutnya", "Memaksa sistem melakukan write ke disk", "Memicu pengiriman ulang paket data dari node master"], jawaban: "Melewati baris data intermediate yang cacat atau gagal diparsing tanpa mengganggu pemrosesan baris valid berikutnya", penjelasan: "Jika ada baris data intermediate yang tidak sengaja rusak selama fase transfer jaringan, penanganan `ValueError` mencegah crash runtime dengan langsung melompat ke iterasi baris berikutnya[cite: 1]." },
+            { id: 23, kategori: "Logika Reducer", pertanyaan: "Dalam algoritma reducer1.py, ketika terjadi transisi KEY baru (kondisi ELSE), apa rumus kalkulasi yang dijalankan tepat sebelum data lama dicetak?", pilihan: ["avg = sum_nilai * count", "avg = sum_nilai / count", "avg = count / sum_nilai", "avg = sum_nilai + count"], jawaban: "avg = sum_nilai / count", penjelasan: "Untuk memperoleh rata-rata nilai angka mahasiswa, akumulasi nilai (`sum_nilai`) dibagi dengan akumulasi total kemunculan kelas kuliah (`count`)[cite: 1]." },
+            { id: 24, kategori: "Logika Reducer", pertanyaan: "Perhatikan baris kode pada reducer2.py. Mengapa ia tidak melakukan fungsi pemisahan split('|') pada variabel 'current_matkul' seperti yang dilakukan reducer1.py?", pilihan: ["Karena current_matkul sudah berbentuk integer", "Karena KEY untuk Kasus 2 murni hanya berisi string tunggal nama Mata Kuliah tanpa komposit data tambahan apa pun sejak dari tingkat Mapper", "Karena terjadi error internal di kluster", "Untuk menghemat ruang memori heap CPU"], jawaban: "Karena KEY untuk Kasus 2 murni hanya berisi string tunggal nama Mata Kuliah tanpa komposit data tambahan apa pun sejak dari tingkat Mapper", penjelasan: "Mapper2 hanya mengirimkan nama mata kuliah sebagai KEY tunggalnya, sehingga tidak ada struktur gabungan komposit yang perlu dipecah ulang menggunakan karakter pipa di sisi Reducer[cite: 1]." },
+            { id: 25, kategori: "Logika Reducer", pertanyaan: "Pada kasus 3 (Nilai Tertinggi Per-Matkul), jika baris intermediate baru memiliki nilai yang sama dengan max_nilai lama, apakah nilai max_nama akan diperbarui menurut kode reducer3.py?", pilihan: ["Ya, otomatis berganti", "Tidak, karena evaluasi menggunakan operator ketat lebih besar dari ('>') sehingga kondisi bernilai FALSE dan data lama dipertahankan", "Terjadi crash sistem", "Nama mahasiswa akan digabungkan"], jawaban: "Tidak, karena evaluasi menggunakan operator ketat lebih besar dari ('>') sehingga kondisi bernilai FALSE dan data lama dipertahankan", penjelasan: "Kondisi `if nilai_val > max_nilai` hanya memicu pembaruan jika nilai baru mutlak lebih tinggi. Jika nilainya sama, posisi pemegang rekor pertama yang dibaca akan dipertahankan[cite: 1]." },
+            { id: 26, kategori: "Logika Reducer", pertanyaan: "Bagaimana struktur keluaran cetak akhir dari algoritma reducer3.py?", pilihan: ["print(f'{current_matkul}\\t{max_nilai:.1f}|{max_nama}')", "print(f'{current_matkul}\\t{max_nama}\\t{max_nilai:.1f}')", "print(f'{max_nama}\\t{max_nilai}')", "print(f'{current_matkul};{max_nama}')"], jawaban: "print(f'{current_matkul}\\t{max_nama}\\t{max_nilai:.1f}')", penjelasan: "Format keluaran yang rapi dan terstruktur untuk visualisasi data Kasus 3 dipisahkan oleh karakter TAB: nama mata kuliah, nama mahasiswa pemenang, lalu disusul nilai desimal tertingginya[cite: 1]." },
+            { id: 27, kategori: "Logika Reducer", pertanyaan: "Perhatikan arsitektur algoritma reducer4.py. Apa fungsi dari variabel 'best_matkul' dan 'highest_avg'?", pilihan: ["Menyimpan daftar semua mata kuliah", "Menjadi variabel pelacak global untuk mengisolasi satu mata kuliah tunggal pemegang rekor nilai rata-rata tertinggi di antara seluruh kelompok", "Menghitung durasi waktu eksekusi job", "Mengubah urutan partisi data"], jawaban: "Menjadi variabel pelacak global untuk mengisolasi satu mata kuliah tunggal pemegang rekor nilai rata-rata tertinggi di antara seluruh kelompok", penjelasan: "Kedua variabel ini bertindak sebagai register global pembawa status puncak untuk menyaring dan mengisolasi satu pemenang terbaik dari seluruh kelompok mata kuliah yang ada[cite: 1]." },
+            { id: 28, kategori: "Logika Reducer", pertanyaan: "Mengapa di dalam tubuh utama perulangan FOR pada reducer4.py tidak ditemukan perintah cetak 'print()' sama sekali?", pilihan: ["Karena fungsi print mengalami error", "Karena reducer4 ditugaskan untuk melakukan komparasi global terlebih dahulu, pencetakan kesimpulan akhir baru sah dilakukan satu kali setelah seluruh stream selesai di luar loop FOR", "Sengaja disembunyikan agar log bersih", "Karena data disimpan langsung ke database SQL"], jawaban: "Karena reducer4 ditugaskan untuk melakukan komparasi global terlebih ada, pencetakan kesimpulan akhir baru sah dilakukan satu kali setelah seluruh stream selesai di luar loop FOR", penjelasan: "Untuk menentukan predikat 'tertinggi global', reducer harus memindai seluruh data kelompok tanpa kecuali. Pengumuman pemenang hanya dicetak sekali di bagian ekor eksekusi skrip[cite: 1]." },
+            { id: 29, kategori: "Logika Reducer", pertanyaan: "Di dalam reducer5.py, terdapat deklarasi objek 'city_counts = {}'. Mengapa struktur data ini diisi di tingkat Reducer global dan bukan di tingkat Combiner lokal?", pilihan: ["Combiner tidak mendukung tipe data objek dictionary", "Untuk memastikan perhitungan akumulasi frekuensi mencakup seluruh cakupan populasi mahasiswa secara global dari semua node pekerja", "Agar format output menjadi bentuk tabel otomatis", "Untuk mempercepat sistem sorting internal"], jawaban: "Untuk memastikan perhitungan akumulasi frekuensi mencakup seluruh cakupan populasi mahasiswa secara global dari semua node pekerja", penjelasan: "Combiner hanya melihat potongan data parsial per node pekerja. Rekapitulasi agregasi frekuensi total populasi untuk menentukan kota terpadat harus dilakukan di level Reducer global[cite: 1]." },
+            { id: 30, kategori: "Logika Reducer", pertanyaan: "Evaluasi baris kode ini pada fungsi reducer5.py: 'top_city = max(city_counts, key=city_counts.get)'. Apa maksud dari parameter 'key=city_counts.get'?", pilihan: ["Mengurutkan nama kota berdasarkan panjang karakter hurufnya", "Menginstruksikan fungsi max() untuk membandingkan kunci kota berdasarkan nilai kuantitas integer jumlah mahasiswa (VALUE) di dalam dictionary", "Menghapus entitas kota dengan populasi paling rendah", "Mencari nama kota yang paling sering typo"], jawaban: "Menginstruksikan fungsi max() untuk membandingkan kunci kota berdasarkan nilai kuantitas integer jumlah mahasiswa (VALUE) di dalam dictionary", penjelasan: "Secara algoritmik, parameter ini memaksa fungsi `max()` mengevaluasi elemen dictionary bukan berdasarkan nama kuncinya (KEY), melainkan berdasarkan nilai kuantitas data pendukung di dalamnya (VALUE)[cite: 1]." },
+            { id: 31, kategori: "Logika Reducer", pertanyaan: "Pada fungsi konversi nilai 'get_grade_point(score)' di berkas mapper6.py, rentang skor angka '80.00 <= val < 85.00' diubah menjadi bobot IPK berapa?", pilihan: ["4.00", "3.67", "3.33", "3.00"], jawaban: "3.67", penjelasan: "Fungsi pemetaan akademis pada kode Kasus 6 memetakan rentang nilai ujian 80 hingga 84.99 ke bobot angka mutu mutlak 3.67[cite: 1]." },
+            { id: 32, kategori: "Logika Reducer", pertanyaan: "Berapakah nilai bobot angka mutu default yang dikembalikan oleh fungsi 'get_grade_point()' jika input skor memicu ValueError atau tidak masuk dalam batas logika IF?", pilihan: ["4.00", "1.00", "0.00", "None"], jawaban: "0.00", penjelasan: "Di bagian akhir proteksi fungsi ditulisi instruksi `return 0.00` untuk menangani nilai yang tidak valid atau di bawah batas minimum kelulusan[cite: 1]." },
+            { id: 33, kategori: "Logika Reducer", pertanyaan: "Di dalam fungsi 'evaluate_ipk()' pada berkas reducer6.py, mengapa terdapat pemeriksaan kondisi 'if s_sks > 0:'?", pilihan: ["Menjamin nama mahasiswa tidak kosong", "Menghindari kegagalan fatal runtime akibat pembagian dengan nol (ZeroDivisionError) jika ada mahasiswa siluman yang tidak memiliki SKS terdaftar", "Memastikan nilai IPK tidak bernilai negatif", "Membatasi SKS maksimal 24"], jawaban: "Menghindari kegagalan fatal runtime akibat pembagian dengan nol (ZeroDivisionError) jika ada mahasiswa siluman yang tidak memiliki SKS terdaftar", penjelasan: "Pembagian dengan nol adalah pengecualian fatal di Python. Pemeriksaan `if s_sks > 0:` mengamankan kalkulasi rumus pembagian matematika `ipk = s_weighted / s_sks`[cite: 1]." },
+            { id: 34, kategori: "Logika Reducer", pertanyaan: "Dua pasang kondisi logika dievaluasi di dalam fungsi evaluate_ipk(): 'if ipk > max_ipk' dan 'if ipk < min_ipk'. Apa tujuan dari penggunaan dua blok IF sejajar tersebut?", pilihan: ["Mencari rata-rata nilai tengah kelas", "Melakukan pemindaian linear secara simultan untuk menangkap rekor mahasiswa dengan nilai IPK tertinggi sekaligus terendah dalam satu kali jalan pipeline", "Memfilter mahasiswa yang lulus dan tidak lulus", "Menguji kecepatan respons cluster Hadoop"], jawaban: "Melakukan pemindaian linear secara simultan untuk menangkap rekor mahasiswa dengan nilai IPK tertinggi sekaligus terendah dalam satu kali jalan pipeline", penjelasan: "Dengan mengevaluasi kedua kondisi secara paralel di setiap baris data kelompok mahasiswa, sistem dapat menemukan dua titik ekstrem statistik (maksimum dan minimum) dalam satu siklus komputasi tanpa perlu melakukan pemindaian ulang[cite: 1]." },
+            { id: 35, kategori: "Logika Reducer", pertanyaan: "Pada bagian akhir cetak berkas reducer6.py, string apa yang dikeluarkan untuk mengidentifikasi mahasiswa?", pilihan: ["Hanya NIM saja", "Hanya nama lengkap saja", "String gabungan format 'f\"{nim} - {nama}\"'", "Nomor urut indeks array pendaftaran kluster"], jawaban: "String gabungan format 'f\"{nim} - {nama}\"'", penjelasan: "Fungsi pembentuk identitas menuliskan variabel `student_info = f'{nim} - {nama}'`, yang mempermudah pembacaan laporan eksekutif hasil keluaran MapReduce[cite: 1]." },
+
+            // Kategori: Eksekusi & Ekosistem (36-50)[cite: 1]
+            { id: 36, kategori: "Eksekusi & Ekosistem", pertanyaan: "Apa fungsi dari instruksi CLI Linux '!chmod +x mapper1.py' sebelum perintah eksekusi streaming dijalankan?", pilihan: ["Mengompresi file menjadi format zip", "Mengubah hak akses file (permission) agar skrip Python dapat dieksekusi sebagai executable program oleh sub-system Hadoop", "Menghapus file duplikat", "Memindahkan file ke direktori root"], jawaban: "Mengubah hak akses file (permission) agar skrip Python dapat dieksekusi sebagai executable program oleh sub-system Hadoop", penjelasan: "Sistem operasi Linux membutuhkan flag executable (`+x`) agar engine streaming dapat memanggil dan menjalankan kode Python tersebut sebagai proses pekerja independen[cite: 1]." },
+            { id: 37, kategori: "Eksekusi & Ekosistem", pertanyaan: "Mengapa perintah Linux '!rm -rf /content/output1' selalu dieksekusi tepat sebelum perintah pekerjaan Hadoop dijalankan?", pilihan: ["Menghapus cache memory Python", "Hadoop menolak berjalan dan akan melempar error fatal jika folder path output tujuan sudah ada (eksis) di dalam sistem untuk mencegah penumpukan data tak disengaja", "Mengosongkan ruang harddisk Colab", "Mematikan koneksi java virtual machine"], jawaban: "Hadoop menolak berjalan dan akan melempar error fatal jika folder path output tujuan sudah ada (eksis) di dalam sistem untuk mencegah penumpukan data tak disengaja", penjelasan: "Ini adalah aturan ketat arsitektur penyimpanan Hadoop (HDFS/Local). Hadoop mewajibkan direktori output belum dibuat agar hasil komputasi murni bersih dan tidak menimpa pekerjaan lain secara tidak sengaja[cite: 1]." },
+            { id: 38, kategori: "Eksekusi & Ekosistem", pertanyaan: "Di dalam pemanggilan utilitas 'hadoop-streaming-3.5.0.jar', apa peran dari argumen pembuka '-files'?", pilihan: ["Menentukan jumlah kluster komputer virtual", "Mendistribusikan file skrip lokal Python (mapper, combiner, reducer) ke seluruh node pekerja di kluster jaringan Hadoop", "Menentukan lokasi file dataset input mentah", "Mengompresi teks input menjadi bit biner"], jawaban: "Mendistribusikan file skrip lokal Python (mapper, combiner, reducer) ke seluruh node pekerja di kluster jaringan Hadoop", penjelasan: "Opsi `-files` mendaftarkan file lokal agar diunggah dan disebarkan ke lingkungan distribusi lingkungan kerja node buruh tani kluster komputer (*Distributed Cache*)[cite: 1]." },
+            { id: 39, kategori: "Eksekusi & Ekosistem", pertanyaan: "Apa kegunaan dari opsi '-input /content/daftar-nilai.txt' pada baris perintah eksekusi streaming?", pilihan: ["Menunjuk file konfigurasi sistem Java", "Menetapkan file data teks mentah sumber utama yang baris-baris kalimatnya akan dibaca dan dialirkan ke dalam stream sys.stdin milik Mapper", "Menulis nama dosen penguji", "Membuat folder penyimpanan baru"], jawaban: "Menetapkan file data teks mentah sumber utama yang baris-baris kalimatnya akan dibaca dan dialirkan ke dalam stream sys.stdin milik Mapper", penjelasan: "Argumen `-input` mengarahkan mesin komputasi Hadoop untuk mengambil file dataset target sebagai umpan utama bagi sistem pipeline MapReduce[cite: 1]." },
+            { id: 40, kategori: "Eksekusi & Ekosistem", pertanyaan: "Berkas hasil keluaran akhir dari kalkulasi agregasi mesin Hadoop selalu disimpan dalam folder output dengan nama file default apa?", pilihan: ["output.csv", "part-00000", "result.json", "main.py"], jawaban: "part-00000", penjelasan: "Secara arsitektural, partisi reducer nomor 0 akan menuliskan hasil komputasi finalnya ke dalam berkas teks bawaan bernama `part-00000`[cite: 1]." },
+            { id: 41, kategori: "Eksekusi & Ekosistem", pertanyaan: "Perintah CLI Linux apakah yang digunakan di bagian akhir setiap sel notebook untuk menampilkan isi file laporan hasil MapReduce ke layar konsol?", pilihan: ["!ls -la", "!cat /content/output1/part-00000", "!rm -rf", "!touch"], jawaban: "!cat /content/output1/part-00000", penjelasan: "Perintah `cat` (concatenate) pada sistem operasi Linux digunakan untuk membaca konten teks dari sebuah file dan mencetaknya langsung ke standard output layar terminal[cite: 1]." },
+            { id: 42, kategori: "Eksekusi & Ekosistem", pertanyaan: "Dalam alur pipa data (*data pipeline*) Hadoop Streaming, format representasi data apakah yang mengalir di antara proses Mapper, Combiner, dan Reducer?", pilihan: ["Grup binary file bergaya parquet", "Aliran baris teks string polos yang dipisahkan oleh karakter TAB ('\\t') antara elemen KEY dan VALUE-nya", "Struktur data array objek terenkripsi", "Tabel relasional SQL query database"], jawaban: "Aliran baris teks string polos yang dipisahkan oleh karakter TAB ('\\t') antara elemen KEY dan VALUE-nya", penjelasan: "Hadoop Streaming menggunakan baris teks sebagai kontrak antarmuka pertukaran datanya. Karakter TAB (`\\t`) bertindak sebagai pemisah batas hukum antara KEY di sebelah kiri dan VALUE di sebelah kanan[cite: 1]." },
+            { id: 43, kategori: "Eksekusi & Ekosistem", pertanyaan: "Fase internal Hadoop manakah yang otomatis menyortir intermediate key berdasarkan urutan alfabet secara asendat sebelum masuk ke Reducer?", pilihan: ["Fase Data Extraction", "Fase Shuffle and Sort (Pengocokan dan Pengurutan)", "Fase Exception Handling", "Fase File Compression"], jawaban: "Fase Shuffle and Sort (Pengocokan dan Pengurutan)", penjelasan: "Ini adalah jaminan arsitektur MapReduce. Di antara tahap Mapper dan Reducer, terjadi fase *Shuffle and Sort* yang merutekan dan mengurutkan KEY agar Reducer menerima data dalam kondisi terkelompok secara teratur[cite: 1]." },
+            { id: 44, kategori: "Eksekusi & Ekosistem", pertanyaan: "Jika kita tidak menentukan argumen '-combiner' pada perintah eksekusi komputasi, apa akibatnya terhadap hasil perhitungan akhir Reducer?", pilihan: ["Hasil akhir perhitungan akan menjadi salah total", "Hasil perhitungan akhir tetap sama (konsisten), namun beban lalu lintas data di jaringan kluster akan melonjak tinggi karena node tidak melakukan pra-agregasi lokal", "Program akan memicu error crash runtime", "Hadoop otomatis beralih menggunakan database lokal"], jawaban: "Hasil perhitungan akhir tetap sama (konsisten), namun beban lalu lintas data di jaringan kluster akan melonjak tinggi karena node tidak melakukan pra-agregasi lokal", penjelasan: "Combiner bersifat sebagai langkah optimasi opsional. Tanpa adanya fungsi Combiner, Reducer tetap menghasilkan output yang benar, namun kluster harus menanggung beban transfer intermediate data mentah dalam volume besar melalui jaringan[cite: 1]." },
+            { id: 45, kategori: "Eksekusi & Ekosistem", pertanyaan: "Mengapa skrip Python MapReduce ini menggunakan baris inisialisasi '#!/usr/bin/env python3' pada baris paling pertamanya (Shebang Line)?", pilihan: ["Sebagai komentar penjelasan pembuat kode", "Memberi tahu kernel sistem operasi Linux untuk menjalankan berkas teks ini menggunakan interpreter Python 3 yang valid", "Mengimpor library eksternal secara otomatis", "Mengubah skrip menjadi aplikasi web"], jawaban: "Memberi tahu kernel sistem operasi Linux untuk menjalankan berkas teks ini menggunakan interpreter Python 3 yang valid", penjelasan: "Baris *Shebang* (`#!`) adalah standar lingkungan Linux untuk mengarahkan eksekusi file teks langsung ke *path* biner *interpreter* bahasa pemrograman yang sesuai, dalam kasus ini yaitu Python 3[cite: 1]." },
+            { id: 46, kategori: "Eksekusi & Ekosistem", pertanyaan: "Berapakah jumlah baris data mahasiswa mentah (raw lines) yang sukses diproses oleh kluster Hadoop menurut log counter metrics sistem di Kasus 1?", pilihan: ["800 records", "3000 records", "251230 records", "1600 records"], jawaban: "3000 records", penjelasan: "Metrics log resmi pada notebook mencatat: `Map input records=3000`, yang membuktikan bahwa program sukses membaca total 3000 rekaman baris ujian akademik mahasiswa[cite: 1]." },
+            { id: 47, kategori: "Eksekusi & Ekosistem", pertanyaan: "Berdasarkan log counter kluster Kasus 1, berapakah jumlah unik record data yang berhasil diringkas dan dikeluarkan oleh Combiner lokal (`Combine output records`)?", pilihan: ["3000 records", "5 records", "800 records", "1 records"], jawaban: "800 records", penjelasan: "Berkat kompresi agregasi lokal Combiner, 3000 record mentah berhasil diringkas menjadi 800 grup unik mahasiswa sebelum dilempar ke jaringan kluster (`Combine output records=800`)[cite: 1]." },
+            { id: 48, kategori: "Eksekusi & Ekosistem", pertanyaan: "Mengapa nilai 'Reduce input records' pada sistem log Kasus 2 (rata-rata per-matkul) hanya berjumlah '5 records' saja?", pilihan: ["Karena 2995 data mahasiswa lainnya hilang terhapus", "Karena Combiner telah sukses melakukan kompresi lokal agregat ekstrim dari 3500 baris menjadi 5 baris unik mewakili 5 mata kuliah", "Karena kapasitas memori kluster tidak cukup", "Karena instruksi break dipanggil"], jawaban: "Karena Combiner telah sukses melakukan kompresi lokal agregat ekstrim dari 3500 baris menjadi 5 baris unik mewakili 5 mata kuliah", penjelasan: "Karena hanya ada 5 mata kuliah unik di dunia dataset tersebut, Combiner lokal berhasil meringkas seluruh data di level node pekerja sehingga Reducer pusat hanya perlu memproses 5 rekapitulasi data final[cite: 1]." },
+            { id: 49, kategori: "Eksekusi & Ekosistem", pertanyaan: "Opsi konfigurasi tambahan '-D mapreduce.job.reduces=1' pada Kasus 4 bertugas untuk mengatur properti apa?", pilihan: ["Membatasi penggunaan inti CPU sebanyak 1 buah", "Memaksa jumlah partisi task instans Reducer global berjumlah tepat hanya 1 unit sistem pekerja", "Membatasi waktu running maksimal 1 menit", "Menentukan jumlah file dataset input sebanyak 1 buah"], jawaban: "Memaksa jumlah partisi task instans Reducer global berjumlah tepat hanya 1 unit sistem pekerja", penjelasan: "Properti ini mengonfigurasi framework agar hanya meluncurkan satu arsitektur Reducer tunggal, sehingga konsolidasi pencarian ranking maksimum global bersifat absolut dan valid[cite: 1]." },
+            { id: 50, kategori: "Eksekusi & Ekosistem", pertanyaan: "Di dalam log metrics penutup, tercatat nilai 'Failed Shuffles=0'. Apa arti indikator teknik tersebut dalam kesehatan kluster data?", pilihan: ["Tidak ada kesalahan transfer pertukaran intermediate data antar-node pekerja selama fase Shuffle berlangsung", "Seluruh data mahasiswa berstatus tidak lulus kuliah", "Proses kompresi file mengalami kegagalan", "Sistem database SQL mati total"], jawaban: "Tidak ada kesalahan transfer pertukaran intermediate data antar-node pekerja selama fase Shuffle berlangsung", penjelasan: "Nilai nol pada variabel `Failed Shuffles` menjamin bahwa integritas pertukaran paket data intermediate via jaringan antar-node pekerja berjalan dengan sukses dan sehat tanpa kehilangan paket data[cite: 1]." }
+        ];
+
+        // GLOBAL APP STATE MANAGEMENT
+        let currentIndex = 0;
+        let score = 0;
+        let selectedAnswer = null;
+        let isAnswered = false;
+
+        // LIFE CYCLE TRIGGERS
+        window.onload = function() {
+            renderQuestion();
+            generateSummaryList();
+        };
+
+        // RENDER PERTANYAAN (MODE KUIS)
+        function renderQuestion() {
+            if (currentIndex >= soalDataset.length) {
+                showQuizCompletion();
+                return;
+            }
+
+            const soal = soalDataset[currentIndex];
+            isAnswered = false;
+            selectedAnswer = null;
+
+            // Inject Teks ke Dom
+            document.getElementById("question-category").innerText = soal.kategori;
+            document.getElementById("question-number").innerText = `SOAL OPTIMASI ALGORITMA #${soal.id} DARI 50`;
+            document.getElementById("question-text").innerText = soal.pertanyaan;
+
+            // Reset visibility tombol navigasi kontrol aksi
+            document.getElementById("btn-submit").classList.remove("hidden");
+            document.getElementById("btn-next").classList.add("hidden");
+            document.getElementById("feedback-card").className = "hidden";
+
+            // Hitung & Animasi Progress Bar
+            const percent = Math.round((currentIndex / soalDataset.length) * 100);
+            document.getElementById("progress-text").innerText = `Analisis: Soal ${currentIndex}/${soalDataset.length}`;
+            document.getElementById("progress-percent").innerText = `${percent}%`;
+            document.getElementById("progress-bar").style.width = `${percent}%`;
+
+            // Render Pilihan Jawaban Bermodel Radio Modern
+            const choicesContainer = document.getElementById("choices-container");
+            choicesContainer.innerHTML = "";
+            
+            soal.pilihan.forEach((pil, idx) => {
+                const btn = document.createElement("button");
+                btn.className = "w-full text-left p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-slate-400 transition font-medium flex items-center gap-3 text-sm md:text-base text-slate-300";
+                btn.id = `choice-${idx}`;
+                btn.onclick = () => selectChoice(pil, idx);
+                btn.innerHTML = `
+                    <div class="w-5 h-5 rounded-full border border-slate-500 flex items-center justify-center flex-shrink-0" id="dot-${idx}"></div>
+                    <span>${pil}</span>
+                `;
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        // AKSI PILIH JAWABAN
+        function selectChoice(answerText, index) {
+            if (isAnswered) return;
+            selectedAnswer = answerText;
+            
+            const totalOptions = soalDataset[currentIndex].pilihan.length;
+            for(let i=0; i<totalOptions; i++) {
+                const el = document.getElementById(`choice-${i}`);
+                const dot = document.getElementById(`dot-${i}`);
+                el.className = "w-full text-left p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-slate-400 transition font-medium flex items-center gap-3 text-sm md:text-base text-slate-300";
+                dot.className = "w-5 h-5 rounded-full border border-slate-500 flex items-center justify-center flex-shrink-0";
+                dot.innerHTML = "";
+            }
+
+            // Tambahkan Active State Neon Effect
+            const activeEl = document.getElementById(`choice-${index}`);
+            const activeDot = document.getElementById(`dot-${index}`);
+            activeEl.className = "w-full text-left p-4 rounded-xl border border-blue-500 bg-blue-500/10 text-blue-200 font-medium flex items-center gap-3 text-sm md:text-base shadow-lg shadow-blue-500/5";
+            activeDot.className = "w-5 h-5 rounded-full border border-blue-400 flex items-center justify-center flex-shrink-0 bg-blue-500";
+            activeDot.innerHTML = `<div class="w-1.5 h-2 rounded-full bg-white"></div>`;
+        }
+
+        // EVALUASI LOGIKA JAWABAN (SUBMIT)
+        function submitAnswer() {
+            if (isAnswered) return;
+            if (selectedAnswer === null) {
+                alert("⚠️ Harap tentukan analisis jawaban Anda terlebih dahulu!");
+                return;
+            }
+
+            isAnswered = true;
+            const soal = soalDataset[currentIndex];
+            const feedbackCard = document.getElementById("feedback-card");
+            const feedbackTitle = document.getElementById("feedback-title");
+            const explanationText = document.getElementById("explanation-text");
+
+            feedbackCard.classList.remove("hidden");
+            explanationText.innerText = `[LOG EXPLANATION] ${soal.penjelasan}`;
+
+            if (selectedAnswer === soal.jawaban) {
+                score++;
+                document.getElementById("score-display").innerText = `${score} / 50`;
+                feedbackCard.className = "p-5 rounded-2xl border bg-emerald-500/10 border-emerald-500/20 text-emerald-300 text-sm space-y-1";
+                feedbackTitle.innerText = "🎯 EVALUASI BERHASIL: Analisis Logika Anda Benar & Valid.";
+            } else {
+                feedbackCard.className = "p-5 rounded-2xl border bg-rose-500/10 border-rose-200/20 text-rose-300 text-sm space-y-1";
+                feedbackTitle.innerText = `❌ EVALUASI GAGAL: Kunci Invariant Harus: ${soal.jawaban}`;
+            }
+
+            document.getElementById("btn-submit").classList.add("hidden");
+            document.getElementById("btn-next").classList.remove("hidden");
+        }
+
+        // TOMBOL NEXT
+        function nextQuestion() {
+            currentIndex++;
+            renderQuestion();
+        }
+
+        // FINAL SCREEN KUIS COMPLETED
+        function showQuizCompletion() {
+            const container = document.getElementById("quiz-view");
+            const finalScore = Math.round((score/soalDataset.length)*100);
+            container.innerHTML = `
+                <div class="bg-black/40 backdrop-blur-md p-8 rounded-2xl border border-white/10 text-center space-y-6">
+                    <div class="text-5xl">⚡</div>
+                    <h2 class="text-xl md:text-2xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">Analisis Komputasi MapReduce Selesai!</h2>
+                    <p class="text-slate-400 text-sm max-w-md mx-auto">Sistem mencatatkan akurasi jawaban benar sebanyak <b class="text-white">${score}</b> dari <b class="text-white">50</b> arsitektur kasus.</p>
+                    <div class="inline-block bg-indigo-500/10 text-indigo-300 text-2xl font-mono font-bold py-3 px-8 rounded-2xl border border-indigo-500/20">
+                        AKURASI: ${finalScore}%
+                    </div>
+                    <div class="pt-2">
+                        <button onclick="resetQuiz()" class="bg-slate-100 hover:bg-white text-slate-950 text-xs font-semibold py-2.5 px-6 rounded-xl transition">
+                            🔄 Ulangi Simulasi Kuis
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ACTION RESET
+        function resetQuiz() {
+            currentIndex = 0;
+            score = 0;
+            selectedAnswer = null;
+            isAnswered = false;
+            document.getElementById("score-display").innerText = "0 / 50";
+            
+            document.getElementById("quiz-view").innerHTML = `
+                <div class="bg-black/40 backdrop-blur-md p-4 rounded-xl border border-white/10">
+                    <div class="flex justify-between text-xs font-mono text-slate-400 mb-2">
+                        <span id="progress-text">Analisis: Soal 0/50</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="w-full bg-white/5 h-2 rounded-full overflow-hidden"><div id="progress-bar" class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full transition-all duration-300" style="width: 0%"></div></div>
+                </div>
+                <div class="bg-black/40 backdrop-blur-md p-6 md:p-8 rounded-2xl border border-white/10 border-l-4 border-l-blue-500">
+                    <span id="question-category" class="bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 text-xs font-semibold px-2.5 py-0.5 rounded-md uppercase tracking-wider">Kategori</span>
+                    <h3 id="question-number" class="font-mono text-xs font-bold text-slate-400 mt-4 tracking-wide">SOAL OPTIMASI #</h3>
+                    <p id="question-text" class="text-slate-200 text-base md:text-lg mt-1.5 font-medium leading-relaxed">Loading algoritma...</p>
+                </div>
+                <div id="choices-container" class="grid grid-cols-1 gap-3"></div>
+                <div id="feedback-card" class="hidden p-5 rounded-2xl border transition duration-300 space-y-2">
+                    <h4 id="feedback-title" class="font-bold text-sm uppercase tracking-wider">Feedback Evaluasi</h4>
+                    <p id="explanation-text" class="text-xs md:text-sm font-mono leading-relaxed bg-black/30 p-3 rounded-xl border border-white/5 text-slate-300"></p>
+                </div>
+                <div class="flex justify-end items-center pt-2">
+                    <button id="btn-submit" onclick="submitAnswer()" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold py-3 px-8 rounded-xl shadow-lg shadow-blue-950/40 transition">Evaluasi Logika</button>
+                    <button id="btn-next" onclick="nextQuestion()" class="hidden bg-slate-100 hover:bg-white text-slate-950 text-sm font-semibold py-3 px-8 rounded-xl shadow transition">Lanjut ke Algoritma Berikutnya 👉</button>
+                </div>
+            `;
+            switchMode('quiz');
+            renderQuestion();
+        }
+
+        // GENERATOR KARTU RANGKUMAN (SUMMARY MODE)
+        function generateSummaryList() {
+            const summaryContainer = document.getElementById("summary-list");
+            summaryContainer.innerHTML = "";
+
+            soalDataset.forEach((item) => {
+                const card = document.createElement("div");
+                card.className = "bg-black/40 backdrop-blur-md p-5 rounded-2xl border border-white/10 space-y-2.5 shadow-sm";
+                card.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="bg-white/5 text-slate-300 font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-white/5">ALGORITMA #${item.id}</span>
+                        <span class="bg-blue-500/10 text-blue-400 border border-blue-500/10 text-[10px] font-medium px-2 py-0.5 rounded">${item.kategori}</span>
+                    </div>
+                    <p class="font-medium text-slate-200 text-sm md:text-base">${item.pertanyaan}</p>
+                    <div class="text-emerald-400 text-xs md:text-sm font-semibold flex items-baseline gap-1.5 pt-0.5">
+                        <span class="text-slate-500 font-normal">Kunci Resmi:</span>
+                        <span class="bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/20">${item.jawaban}</span>
+                    </div>
+                    <p class="text-slate-400 text-xs font-mono leading-relaxed bg-black/20 p-3 rounded-xl border border-white/5">
+                        <b class="text-indigo-400 font-normal">[LOG CONCEPT]</b> ${item.penjelasan}
+                    </p>
+                `;
+                summaryContainer.appendChild(card);
+            });
+        }
+
+        // CONTROLLER PERPINDAHAN MODE VIEW TAMPILAN WEB
+        function switchMode(mode) {
+            const quizView = document.getElementById("quiz-view");
+            const summaryView = document.getElementById("summary-view");
+            const navQuizBtn = document.getElementById("nav-quiz-btn");
+            const navSumBtn = document.getElementById("nav-sum-btn");
+
+            if (mode === 'quiz') {
+                quizView.classList.remove("hidden");
+                summaryView.classList.add("hidden");
+                navQuizBtn.className = "w-full text-left text-sm font-medium py-2.5 px-4 rounded-xl transition bg-blue-600/20 text-blue-400 border border-blue-500/20";
+                navSumBtn.className = "w-full text-left text-sm font-medium py-2.5 px-4 rounded-xl transition hover:bg-white/5 text-slate-400";
+            } else {
+                quizView.classList.add("hidden");
+                summaryView.classList.remove("hidden");
+                navQuizBtn.className = "w-full text-left text-sm font-medium py-2.5 px-4 rounded-xl transition hover:bg-white/5 text-slate-400";
+                navSumBtn.className = "w-full text-left text-sm font-medium py-2.5 px-4 rounded-xl transition bg-blue-600/20 text-blue-400 border border-blue-500/20";
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+    </script>
+</body>
+</html>
